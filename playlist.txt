@@ -1,3 +1,14 @@
-test1
-test2
-test3
+#Bloomberg
+https://liveprodapnortheast.akamaized.net/ap1/Channel-APTVqvs-AWS-Tokyo-2/Source-APTVqvs-10000-1-swyg20-BP-HD-4-VmYRYIYETkuD_live.m3u8
+#Aljazeera
+https://live-hls-apps-aje-fa.getaj.net/AJE/index.m3u8
+#BBC News
+https://vs-hls-push-ww-live.akamaized.net/x=4/i=urn:bbc:pips:service:bbc_news_channel_hd/t=3840/v=pv14/b=5070016/main.m3u8
+#Sky News
+https://dash4.antik.sk/live/test_skynews/playlist.m3u8
+#CNA
+https://d2e1asnsl7br7b.cloudfront.net/7782e205e72f43aeb4a48ec97f66ebbe/index.m3u8
+#90s Music
+https://amg01076-amg01076c19-rakuten-gb-8653.playouts.now.amagi.tv/playlist/amg01076-lightning-now90s00s-rakutengb/playlist.m3u8
+#Music Box
+http://88.212.15.50/live/mb_sexy/index.m3u8
