@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Playlist</title>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #0f0f1a;
+    color: #fff;
+    min-height: 100vh;
+    padding: 24px;
+  }
+  h1 {
+    text-align: center;
+    margin-bottom: 32px;
+    font-size: 1.8rem;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 16px;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+  .tile {
+    background: linear-gradient(135deg, #1e1e3a, #2a2a4a);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 14px;
+    padding: 28px 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.25s ease;
+    position: relative;
+    overflow: hidden;
+  }
+  .tile::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, #6366f1, #a855f7, #ec4899);
+    opacity: 0;
+    transition: opacity 0.25s;
+  }
+  .tile:hover {
+    transform: translateY(-4px);
+    border-color: rgba(99,102,241,0.4);
+    box-shadow: 0 12px 32px rgba(99,102,241,0.15);
+  }
+  .tile:hover::before { opacity: 1; }
+  .tile .icon { font-size: 2rem; margin-bottom: 12px; }
+  .tile .name { font-size: 1.05rem; font-weight: 600; margin-bottom: 6px; }
+  .tile .url-preview {
+    font-size: 0.7rem;
+    color: rgba(255,255,255,0.4);
+    word-break: break-all;
+    max-height: 2.4em;
+    overflow: hidden;
+  }
+  .player-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.85);
+    z-index: 1000;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+  }
+  .player-overlay.active { display: flex; }
+  .player-box {
+    background: #1a1a2e;
+    border-radius: 16px;
+    padding: 20px;
+    width: 100%;
+    max-width: 900px;
+    position: relative;
+  }
+  .player-box video {
+    width: 100%;
+    border-radius: 10px;
+    background: #000;
+  }
+  .player-box .title {
+    font-size: 1.2rem;
+    font-weight: 600;
+    margin-bottom: 12px;
+  }
+  .close-btn {
+    position: absolute;
+    top: 12px; right: 16px;
+    background: rgba(255,255,255,0.1);
+    border: none;
+    color: #fff;
+    font-size: 1.4rem;
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  .close-btn:hover { background: rgba(255,255,255,0.25); }
+  .status {
+    text-align: center;
+    padding: 40px;
+    color: rgba(255,255,255,0.5);
+    grid-column: 1 / -1;
+  }
+</style>
+</head>
+<body>
+
+<h1>Live Playlist</h1>
+<div class="grid" id="grid">
+  <div class="status">Loading...</div>
+</div>
+
+<div class="player-overlay" id="playerOverlay">
+  <div class="player-box">
+    <button class="close-btn" id="closeBtn">&times;</button>
+    <div class="title" id="playerTitle"></div>
+    <video id="videoPlayer" controls autoplay playsinline></video>
+  </div>
+</div>
+
+<script>
+const PLAYLIST_URL = 'https://hhanwen.github.io/playlist.txt';
+
+// icon keyword -> symbol (SVG-like unicode, no emoji)
+const iconMap = {
+  'bloomberg': 'TV', 'aljazeera': 'AJ', 'bbc': 'BBC',
+  'sky': 'SKY', 'cna': 'CNA', 'music': 'MUS', 'news': 'NWS'
+};
+
+function getIcon(name) {
+  const lower = name.toLowerCase();
+  for (const key in iconMap) {
+    if (lower.includes(key)) return iconMap[key];
+  }
+  return 'CH';
+}
+
+async function loadPlaylist() {
+  try {
+    const res = await fetch(PLAYLIST_URL);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const text = await res.text();
+    const channels = [];
+
+    // 兼容两种写法：
+    // 1) 两行一组（标准播放列表）：上一行是 #频道名，下一行是 URL
+    // 2) 同一行内：#频道名 URL
+    let pendingName = null;
+    text.split('\n').forEach(raw => {
+      const line = raw.trim();
+      if (!line) return;
+
+      // 情况2：名字与URL在同一行
+      const sameLine = line.match(/^#(.+?)\s+(https?:\/\/\S+)/);
+      if (sameLine) {
+        channels.push({ name: sameLine[1].trim(), url: sameLine[2].trim() });
+        pendingName = null;
+        return;
+      }
+
+      // 注释行（#开头）：作为频道名，等待下一行的URL
+      if (line.charAt(0) === '#') {
+        // 跳过 #EXTM3U / #EXTINF 等播放列表控制行
+        if (/^#EXT/i.test(line)) return;
+        const nm = line.replace(/^#+\s*/, '').trim();
+        if (nm) pendingName = nm;
+        return;
+      }
+
+      // URL行：与上一个频道名配对
+      if (/^https?:\/\//.test(line) && pendingName) {
+        channels.push({ name: pendingName, url: line });
+        pendingName = null;
+      }
+    });
+
+    renderTiles(channels);
+  } catch (err) {
+    document.getElementById('grid').innerHTML =
+      '<div class="status">Failed: ' + err.message + '<br>Check network or CORS</div>';
+  }
+}
+
+function renderTiles(channels) {
+  const grid = document.getElementById('grid');
+  if (!channels.length) {
+    grid.innerHTML = '<div class="status">No channels found</div>';
+    return;
+  }
+  grid.innerHTML = channels.map((ch, i) => {
+    return '<div class="tile" data-index="' + i + '">'
+      + '<div class="icon">' + getIcon(ch.name) + '</div>'
+      + '<div class="name">' + ch.name + '</div>'
+      + '<div class="url-preview">' + ch.url + '</div>'
+      + '</div>';
+  }).join('');
+
+  grid.querySelectorAll('.tile').forEach(tile => {
+    tile.addEventListener('click', () => {
+      const idx = parseInt(tile.dataset.index);
+      openPlayer(channels[idx]);
+    });
+  });
+}
+
+let hls = null;
+
+function openPlayer(channel) {
+  const overlay = document.getElementById('playerOverlay');
+  const video = document.getElementById('videoPlayer');
+  const title = document.getElementById('playerTitle');
+
+  title.textContent = channel.name;
+  overlay.classList.add('active');
+
+  if (hls) { hls.destroy(); hls = null; }
+  video.removeAttribute('src');
+  video.load();
+
+  if (Hls.isSupported()) {
+    hls = new Hls({ enableWorker: true });
+    hls.loadSource(channel.url);
+    hls.attachMedia(video);
+    hls.on(Hls.Events.MANIFEST_PARSED, () => video.play());
+    hls.on(Hls.Events.ERROR, (event, data) => {
+      if (data.fatal) {
+        title.textContent = channel.name + ' [Stream Error]';
+      }
+    });
+  } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+    video.src = channel.url;
+    video.play();
+  } else {
+    title.textContent = channel.name + ' [HLS Not Supported]';
+  }
+}
+
+document.getElementById('closeBtn').addEventListener('click', () => {
+  const overlay = document.getElementById('playerOverlay');
+  const video = document.getElementById('videoPlayer');
+  video.pause();
+  if (hls) { hls.destroy(); hls = null; }
+  overlay.classList.remove('active');
+});
+
+document.getElementById('playerOverlay').addEventListener('click', (e) => {
+  if (e.target === e.currentTarget) {
+    document.getElementById('closeBtn').click();
+  }
+});
+
+loadPlaylist();
+</script>
+</body>
+</html>
