@@ -1,7 +1,12 @@
 #EXTM3U x-tvg-url="https://epg.kanya.io/us/guide.xml.gz"
-#EXTINF:-1 tvg-id="BloombergTV.us@Asia" tvg-logo="https://i.imgur.com/OuogLHx.png" group-title="Business",Bloomberg TV Asia (720p)
+#EXTINF:-1 tvg-id="BloombergTV@US" tvg-logo="https://hhanwen.github.io/tv_log.png" group-title="Business",Bloomberg TV
 https://liveprodapnortheast.akamaized.net/ap1/Channel-APTVqvs-AWS-Tokyo-2/Source-APTVqvs-10000-1-swyg20-BP-HD-4-VmYRYIYETkuD_live.m3u8
-#EXTINF:-1 tvg-id="AlJazeera2.qa@HD" tvg-logo="https://i.imgur.com/miq8O1Q.png" group-title="News",Al Jazeera 2 (1080p)
+#EXTINF:-1 tvg-id="AlJazeera@HD" tvg-logo="https://hhanwen.github.io/tv_log.png" group-title="News",Al Jazeera
 https://live-hls-web-aja2-gcp.thehlive.com/AJA2/index.m3u8
-#EXTINF:-1 tvg-id="BBCNews.uk@Europe" tvg-logo="https://xstreamcp-assets-msp.streamready.in/assets/LIVETV/LIVECHANNEL/LIVETV_LIVETVCHANNEL_BBC_NEWS/images/LOGO_HD/image.png" group-title="News",BBC News Europe
+#EXTINF:-1 tvg-id="BBCNews@UK" tvg-logo="https://hhanwen.github.io/tv_log.png" group-title="News",BBC News
 https://vs-hls-push-ww-live.akamaized.net/x=4/i=urn:bbc:pips:service:bbc_news_channel_hd/t=3840/v=pv14/b=5070016/main.m3u8
+#EXTINF:-1 tvg-id="CNA@SG" tvg-logo="https://hhanwen.github.io/tv_log.png" group-title="News",CNA
+https://d2e1asnsl7br7b.cloudfront.net/7782e205e72f43aeb4a48ec97f66ebbe/index.m3u8
+#EXTINF:-1 tvg-id="MusicBox@US" tvg-logo="https://hhanwen.github.io/tv_log.png" group-title="Music",Music Box
+http://88.212.15.50/live/mb_sexy/index.m3u8
+
