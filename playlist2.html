@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TV-Box</title>
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: #1e293b;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --accent: #3b82f6;
+            --accent-hover: #2563eb;
+            --border-radius: 12px;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+        body { background-color: var(--bg-color); color: var(--text-main); padding-bottom: 50px; }
+        header { background-color: var(--card-bg); padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 100; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); flex-wrap: wrap; gap: 10px; }
+        .logo { font-size: 24px; font-weight: bold; color: var(--accent); }
+        .nav-container { display: flex; gap: 15px; align-items: center; flex-wrap: wrap; }
+        .nav-item { position: relative; }
+        .nav-btn { background: none; border: none; color: var(--text-main); cursor: pointer; padding: 8px 12px; border-radius: 6px; transition: background 0.2s; font-size: 15px; }
+        .nav-btn:hover, .nav-btn.active { background-color: rgba(255,255,255,0.1); color: var(--accent); }
+        .dropdown-content { display: none; position: absolute; top: 100%; left: 0; background-color: var(--card-bg); min-width: 240px; max-height: 320px; overflow-y: auto; box-shadow: 0 8px 16px rgba(0,0,0,0.3); border-radius: 8px; z-index: 101; padding: 5px 0; }
+        .dropdown-content.show { display: block; }
+        .dropdown-content a { color: var(--text-main); padding: 8px 16px; text-decoration: none; display: block; font-size: 14px; }
+        .dropdown-content a:hover { background-color: var(--accent); color: white; }
+        .dropdown-content .code { font-weight: 700; color: var(--accent); display:inline-block; width: 34px; }
+        .dropdown-content a:hover .code, .dropdown-content a:hover .cname { color: #fff; }
+        .dropdown-content .cname { color: var(--text-muted); font-size: 13px; }
+        .search-bar { background: var(--bg-color); border: 1px solid var(--text-muted); color: white; padding: 8px 15px; border-radius: 20px; outline: none; width: 200px; }
+        .current-selection { padding: 10px 20px; color: var(--text-muted); font-size: 14px; }
+        .current-selection strong { color: var(--accent); }
+        main { padding: 20px; max-width: 1400px; margin: 0 auto; }
+        .category-section { margin-bottom: 30px; }
+        .category-title { font-size: 20px; margin-bottom: 15px; border-left: 4px solid var(--accent); padding-left: 10px; }
+        .channel-row { display: flex; gap: 15px; overflow-x: auto; scroll-behavior: smooth; padding: 10px 0; scrollbar-width: none; }
+        .channel-row::-webkit-scrollbar { display: none; }
+        .channel-tile { min-width: 140px; background: var(--card-bg); border-radius: var(--border-radius); padding: 15px; cursor: pointer; transition: transform 0.2s, background 0.2s; display: flex; flex-direction: column; align-items: center; text-align: center; }
+        .channel-tile:hover { transform: translateY(-5px); background: #2dd4bf33; }
+        .channel-logo { width: 60px; height: 60px; object-fit: contain; margin-bottom: 10px; border-radius: 8px; background: #fff; padding: 5px; }
+        .channel-name { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 100%; }
+        .scroll-btn { position: absolute; top: 50%; transform: translateY(-50%); background: rgba(0,0,0,0.5); color: white; border: none; width: 30px; height: 50px; cursor: pointer; z-index: 10; border-radius: 4px; }
+        .scroll-btn:hover { background: var(--accent); }
+        .scroll-left { left: 0; }
+        .scroll-right { right: 0; }
+        .relative-container { position: relative; }
+        .modal { display: none; position: fixed; top:0; left:0; width:100%; height:100%; background: rgba(0,0,0,0.8); z-index:1000; justify-content:center; align-items:center; }
+        .modal-content { background: var(--card-bg); width: 90%; max-width: 900px; border-radius: var(--border-radius); padding: 20px; position: relative; }
+        .close-modal { position: absolute; top: 10px; right: 20px; font-size: 24px; cursor: pointer; color: white; background: none; border: none; }
+        video { width: 100%; aspect-ratio: 16/9; background: #000; border-radius: 8px; outline: none; }
+        .loading-text { text-align: center; padding: 40px; font-size: 18px; color: var(--text-muted); }
+        .error-box { text-align:center; padding: 40px; }
+        .error-box button { margin: 8px; padding: 8px 16px; border:none; border-radius:6px; background: var(--accent); color:white; cursor:pointer; }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="logo">TV-Box</div>
+        <div class="nav-container" id="continent-nav"></div>
+        <input type="text" class="search-bar" id="searchInput" placeholder="Search channels...">
+    </header>
+
+    <div class="current-selection" id="currentSelection"></div>
+
+    <main id="content-area">
+        <div class="loading-text" id="loading">Loading channels from iptv-org...</div>
+    </main>
+
+    <div class="modal" id="playerModal">
+        <div class="modal-content">
+            <button class="close-modal" onclick="closePlayer()">&times;</button>
+            <h2 id="modalChannelName" style="margin-bottom:15px;"></h2>
+            <video id="videoPlayer" controls autoplay></video>
+        </div>
+    </div>
+
+<script>
+        // ===== 1. Data Configuration =====
+        const continentData = {
+            "Africa": ["DZ","AO","BJ","BW","BF","BI","CM","CV","CF","TD","KM","CG","CD","CI","DJ","EG","GQ","ER","ET","GA","GM","GH","GN","GW","KE","LS","LR","LY","MG","MW","ML","MR","MU","MA","MZ","NA","NE","NG","RW","ST","SN","SC","SL","SO","ZA","SD","SZ","TZ","TG","TN","UG","ZM","ZW"],
+            "Americas": ["AG","BS","BB","BZ","BO","BR","CA","CL","CO","CR","CU","DM","DO","EC","SV","GD","GT","GY","HT","HN","JM","MX","NI","PA","PY","PE","KN","LC","VC","SR","TT","US","UY","VE"],
+            "Asia": ["AF","AM","AZ","BH","BD","BT","BN","KH","CN","CY","GE","IN","ID","IR","IQ","IL","JP","JO","KZ","KP","KR","KW","KG","LA","LB","MY","MV","MN","MM","NP","OM","PK","PS","PH","QA","SA","SG","LK","SY","TW","TJ","TH","TR","TM","AE","UZ","VN","YE","HK","MO"],
+            "Europe": ["AL","AD","AT","BY","BE","BA","BG","HR","CZ","DK","EE","FI","FR","DE","GR","HU","IS","IE","IT","XK","LV","LI","LT","LU","MT","MD","MC","ME","NL","MK","NO","PL","PT","RO","RU","SM","RS","SK","SI","ES","SE","CH","UA","GB","VA"],
+            "Oceania": ["AS","AU","CK","FJ","GU","KI","MH","FM","NR","NZ","NU","NF","MP","PW","PG","WS","SB","TK","TO","TV","VU"]
+        };
+        const countryNames = {"AF": "Afghanistan", "AL": "Albania", "AD": "Andorra", "AG": "Antigua & Barbuda", "AO": "Angola", "AM": "Armenia", "AR": "Argentina", "AT": "Austria", "AU": "Australia", "AZ": "Azerbaijan", "BA": "Bosnia & Herz.", "BB": "Barbados", "BD": "Bangladesh", "BE": "Belgium", "BF": "Burkina Faso", "BG": "Bulgaria", "BH": "Bahrain", "BI": "Burundi", "BJ": "Benin", "BN": "Brunei", "BO": "Bolivia", "BR": "Brazil", "BS": "Bahamas", "BT": "Bhutan", "BW": "Botswana", "BY": "Belarus", "BZ": "Belize", "CA": "Canada", "CD": "DR Congo", "CF": "Central African Rep.", "CG": "Congo", "CH": "Switzerland", "CI": "Cote d'Ivoire", "CL": "Chile", "CM": "Cameroon", "CN": "China", "CO": "Colombia", "CR": "Costa Rica", "CU": "Cuba", "CV": "Cabo Verde", "CY": "Cyprus", "CZ": "Czechia", "DE": "Germany", "DJ": "Djibouti", "DK": "Denmark", "DM": "Dominica", "DO": "Dominican Rep.", "DZ": "Algeria", "EC": "Ecuador", "EE": "Estonia", "EG": "Egypt", "ER": "Eritrea", "ES": "Spain", "ET": "Ethiopia", "FI": "Finland", "FJ": "Fiji", "FR": "France", "GA": "Gabon", "GB": "United Kingdom", "GD": "Grenada", "GE": "Georgia", "GH": "Ghana", "GM": "Gambia", "GN": "Guinea", "GQ": "Equatorial Guinea", "GR": "Greece", "GT": "Guatemala", "GU": "Guam", "GW": "Guinea-Bissau", "GY": "Guyana", "HN": "Honduras", "HR": "Croatia", "HT": "Haiti", "HU": "Hungary", "ID": "Indonesia", "IE": "Ireland", "IL": "Israel", "IN": "India", "IQ": "Iraq", "IR": "Iran", "IS": "Iceland", "IT": "Italy", "JM": "Jamaica", "JO": "Jordan", "JP": "Japan", "KE": "Kenya", "KG": "Kyrgyzstan", "KH": "Cambodia", "KI": "Kiribati", "KM": "Comoros", "KN": "St Kitts & Nevis", "KP": "North Korea", "KR": "South Korea", "KW": "Kuwait", "KZ": "Kazakhstan", "LA": "Laos", "LB": "Lebanon", "LC": "Saint Lucia", "LI": "Liechtenstein", "LK": "Sri Lanka", "LR": "Liberia", "LS": "Lesotho", "LT": "Lithuania", "LU": "Luxembourg", "LY": "Libya", "MA": "Morocco", "MC": "Monaco", "MD": "Moldova", "ME": "Montenegro", "MG": "Madagascar", "MK": "N. Macedonia", "ML": "Mali", "MM": "Myanmar", "MN": "Mongolia", "MO": "Macau", "MR": "Mauritania", "MT": "Malta", "MU": "Mauritius", "MV": "Maldives", "MW": "Malawi", "MX": "Mexico", "MY": "Malaysia", "MZ": "Mozambique", "NA": "Namibia", "NE": "Niger", "NG": "Nigeria", "NI": "Nicaragua", "NL": "Netherlands", "NO": "Norway", "NP": "Nepal", "NR": "Nauru", "NU": "Niue", "NZ": "New Zealand", "OM": "Oman", "PA": "Panama", "PE": "Peru", "PG": "Papua New Guinea", "PH": "Philippines", "PK": "Pakistan", "PL": "Poland", "PS": "Palestine", "PT": "Portugal", "PW": "Palau", "PY": "Paraguay", "QA": "Qatar", "RO": "Romania", "RS": "Serbia", "RU": "Russia", "RW": "Rwanda", "SA": "Saudi Arabia", "SB": "Solomon Is.", "SC": "Seychelles", "SD": "Sudan", "SE": "Sweden", "SG": "Singapore", "SI": "Slovenia", "SK": "Slovakia", "SL": "Sierra Leone", "SM": "San Marino", "SN": "Senegal", "SO": "Somalia", "SR": "Suriname", "SS": "South Sudan", "ST": "Sao Tome", "SV": "El Salvador", "SY": "Syria", "SZ": "Eswatini", "TD": "Chad", "TG": "Togo", "TH": "Thailand", "TJ": "Tajikistan", "TK": "Tokelau", "TL": "Timor-Leste", "TM": "Turkmenistan", "TN": "Tunisia", "TO": "Tonga", "TR": "Turkey", "TT": "Trinidad & Tobago", "TV": "Tuvalu", "TW": "Taiwan", "TZ": "Tanzania", "UA": "Ukraine", "UG": "Uganda", "US": "United States", "UY": "Uruguay", "UZ": "Uzbekistan", "VA": "Vatican", "VC": "St Vincent", "VE": "Venezuela", "VN": "Vietnam", "VU": "Vanuatu", "WS": "Samoa", "XK": "Kosovo", "YE": "Yemen", "ZA": "South Africa", "ZM": "Zambia", "ZW": "Zimbabwe", "HK": "Hong Kong"};
+        const allCodes = Object.values(continentData).flat();
+
+        const PRIMARY_URL = "https://iptv-org.github.io/iptv/index.m3u";
+        const PROXIES = [
+            function(u){ return u; },
+            function(u){ return "https://api.allorigins.win/raw?url=" + encodeURIComponent(u); },
+            function(u){ return "https://corsproxy.io/?" + encodeURIComponent(u); }
+        ];
+
+        let allChannels = [];
+        let currentFilter = { type: 'all', value: null };
+
+        document.addEventListener('DOMContentLoaded', function() {
+            renderNavigation();
+            fetchM3U();
+        });
+
+        function renderNavigation() {
+            var navContainer = document.getElementById('continent-nav');
+            var navHTML = '<button class="nav-btn active" id="btnAll" onclick="filterChannels(\'all\', null, this)">All Channels</button>';
+            Object.entries(continentData).forEach(function(pair) {
+                var continent = pair[0];
+                var countries = pair[1];
+                var items = countries.slice().sort(function(a,b){ return (countryNames[a]||a).localeCompare(countryNames[b]||b); });
+                var links = items.map(function(c){
+                    return '<a href="#" onclick="filterChannels(\'country\',\'' + c + '\',event)"><span class="code">' + c + '</span><span class="cname">' + (countryNames[c]||'') + '</span></a>';
+                }).join('');
+                navHTML += '<div class="nav-item">' +
+                    '<button class="nav-btn" onclick="toggleDropdown(this)">' + continent + '</button>' +
+                    '<div class="dropdown-content">' +
+                        '<a href="#" onclick="filterChannels(\'continent\',\'' + continent + '\',event)">View All ' + continent + '</a>' +
+                        '<hr style="border-color:#334155; margin:5px 0;">' + links +
+                    '</div>' +
+                '</div>';
+            });
+            navContainer.innerHTML = navHTML;
+        }
+
+        function toggleDropdown(btn) {
+            var dd = btn.nextElementSibling;
+            document.querySelectorAll('.dropdown-content').forEach(function(d){ if (d !== dd) d.classList.remove('show'); });
+            dd.classList.toggle('show');
+        }
+        document.addEventListener('click', function(e){
+            if (!e.target.closest('.nav-item')) document.querySelectorAll('.dropdown-content').forEach(function(d){ d.classList.remove('show'); });
+        });
+
+        function detectBrowserCountry() {
+            var langs = (navigator.languages && navigator.languages.length) ? navigator.languages : [navigator.language || navigator.userLanguage || ''];
+            for (var i = 0; i < langs.length; i++) {
+                var lang = langs[i];
+                if (!lang) continue;
+                var parts = lang.replace('_','-').split('-');
+                var sub = parts.length > 1 ? parts[parts.length-1].toUpperCase() : '';
+                if (sub.length === 2 && allCodes.indexOf(sub) !== -1) return sub;
+            }
+            return null;
+        }
+
+        async function tryFetch(url, ms) {
+            var ctrl = new AbortController();
+            var t = setTimeout(function(){ ctrl.abort(); }, ms);
+            try {
+                var r = await fetch(url, { signal: ctrl.signal });
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                return await r.text();
+            } finally { clearTimeout(t); }
+        }
+
+        async function fetchM3U(customUrl) {
+            document.getElementById('content-area').innerHTML = '<div class="loading-text" id="loading">Loading channels from iptv-org...</div>';
+            var target = customUrl || PRIMARY_URL;
+            var attempts = customUrl ? [function(u){return u;}] : PROXIES;
+            var text = null, lastErr = null;
+            for (var i = 0; i < attempts.length; i++) {
+                try {
+                    text = await tryFetch(attempts[i](target), 25000);
+                    if (text && text.indexOf('#EXTINF') !== -1) break;
+                    text = null;
+                } catch(e) { lastErr = e; }
+            }
+            if (!text) { showError(lastErr); return; }
+            parseM3U(text);
+        }
+
+        function showError(err) {
+            document.getElementById('content-area').innerHTML =
+                '<div class="error-box"><div class="loading-text">Failed to load channels.' + (err ? ' (' + err.message + ')' : '') + '</div>' +
+                '<button onclick="fetchM3U()">Retry</button>' +
+                '<button onclick="loadCustom()">Use custom M3U URL</button></div>';
+        }
+        function loadCustom() {
+            var u = prompt("Paste a .m3u / .m3u8 playlist URL:");
+            if (u) fetchM3U(u.trim());
+        }
+
+        // Country code resolution: tvg-id is like "ChannelName.cc@QUALITY" -> cc.
+        // Fallback: standalone 2-letter code inside channel name / category text.
+        function extractCountryCode(text, tvgId) {
+            if (tvgId) {
+                var seg = tvgId.split('.').pop();      // "tw@SD"
+                seg = seg.split('@')[0].toUpperCase(); // "TW"
+                if (seg.length === 2 && allCodes.indexOf(seg) !== -1) return seg;
+            }
+            if (text) {
+                var up = text.toUpperCase();
+                for (var i = 0; i < allCodes.length; i++) {
+                    var c = allCodes[i];
+                    if (new RegExp('(^|[^A-Z])' + c + '($|[^A-Z])').test(up)) return c;
+                }
+            }
+            return null;
+        }
+
+        function parseM3U(data) {
+            var lines = data.split('\n');
+            allChannels = [];
+            var cur = null;
+            lines.forEach(function(line){
+                line = line.trim();
+                if (line.indexOf('#EXTINF:') === 0) {
+                    var nameMatch = line.match(/,(.*)$/);
+                    var groupMatch = line.match(/group-title="([^"]*)"/);
+                    var logoMatch = line.match(/tvg-logo="([^"]*)"/);
+                    var idMatch = line.match(/tvg-id="([^"]*)"/);
+                    var name = nameMatch ? nameMatch[1].trim() : 'Unknown';
+                    var rawGroup = groupMatch ? groupMatch[1] : 'Uncategorized';
+                    var tvgId = idMatch ? idMatch[1] : null;
+                    // group-title may hold MULTIPLE categories separated by ';' -> split into array
+                    var groups = rawGroup.split(';').map(function(s){ return s.trim(); }).filter(function(s){ return s; });
+                    if (groups.length === 0) groups = ['Uncategorized'];
+                    cur = { name: name, groups: groups,
+                            logo: logoMatch ? logoMatch[1] : 'https://via.placeholder.com/60?text=TV',
+                            countryId: extractCountryCode(name + ' ' + rawGroup, tvgId), url: '' };
+                } else if (line && line.indexOf('#') !== 0 && cur) {
+                    cur.url = line;
+                    allChannels.push(cur);
+                    cur = null;
+                }
+            });
+
+            // Auto-init priority: browser country -> US -> all
+            var detected = detectBrowserCountry();
+            var chosen = null;
+            if (detected && allChannels.some(function(c){ return c.countryId === detected; })) {
+                chosen = detected;
+            } else if (allChannels.some(function(c){ return c.countryId === 'US'; })) {
+                chosen = 'US';
+            }
+            if (chosen) filterChannels('country', chosen, null);
+            else filterChannels('all', null, document.getElementById('btnAll'));
+        }
+
+        function filterChannels(type, value, element) {
+            if (element && element.preventDefault) element.preventDefault();
+            currentFilter = { type: type, value: value };
+            var filtered;
+            if (type === 'all') filtered = allChannels;
+            else if (type === 'continent') { var cs = continentData[value]; filtered = allChannels.filter(function(c){ return c.countryId && cs.indexOf(c.countryId) !== -1; }); }
+            else filtered = allChannels.filter(function(c){ return c.countryId === value; });
+
+            renderChannels(filtered);
+
+            document.querySelectorAll('.nav-btn').forEach(function(b){ b.classList.remove('active'); });
+            if (element && element.classList && element.classList.contains('nav-btn')) element.classList.add('active');
+            else if (type === 'all') { var ba = document.getElementById('btnAll'); if (ba) ba.classList.add('active'); }
+
+            var hint = document.getElementById('currentSelection');
+            if (type === 'all') hint.innerHTML = 'Showing <strong>All Channels</strong> grouped by category.';
+            else if (type === 'continent') hint.innerHTML = 'Showing <strong>' + value + '</strong> - all countries in this continent.';
+            else hint.innerHTML = 'Showing channels for <strong>' + value + (countryNames[value] ? ' (' + countryNames[value] + ')' : '') + '</strong>.';
+        }
+
+        document.addEventListener('input', function(e){
+            if (e.target.id !== 'searchInput') return;
+            var term = e.target.value.toLowerCase();
+            renderChannels(allChannels.filter(function(c){
+                return c.name.toLowerCase().indexOf(term) !== -1 ||
+                       c.groups.join(' ').toLowerCase().indexOf(term) !== -1;
+            }));
+        });
+
+        // Render: one row PER category. A channel with categories "A;B;C"
+        // appears in row A, row B and row C.
+        function renderChannels(channels) {
+            var contentArea = document.getElementById('content-area');
+            contentArea.innerHTML = '';
+            if (channels.length === 0) { contentArea.innerHTML = '<div class="loading-text">No channels found for this selection.</div>'; return; }
+
+            var grouped = {};
+            channels.forEach(function(c){
+                c.groups.forEach(function(g){
+                    (grouped[g] = grouped[g] || []).push(c);
+                });
+            });
+
+            // Stable, readable order: sort categories by channel count desc, then name
+            var catEntries = Object.entries(grouped).sort(function(a,b){
+                return b[1].length - a[1].length || a[0].localeCompare(b[0]);
+            });
+
+            catEntries.forEach(function(pair){
+                var group = pair[0], chs = pair[1];
+                var section = document.createElement('div');
+                section.className = 'category-section';
+                var tilesHTML = chs.map(function(c){
+                    var safeUrl = String(c.url).replace(/'/g, "\\'");
+                    var safeName = String(c.name).replace(/'/g, "\\'");
+                    return '<div class="channel-tile" onclick="openPlayer(\'' + safeUrl + '\', \'' + safeName + '\')">' +
+                        '<img src="' + c.logo + '" class="channel-logo" loading="lazy" onerror="this.src=\'https://via.placeholder.com/60?text=TV\'">' +
+                        '<div class="channel-name" title="' + c.name + '">' + c.name + '</div></div>';
+                }).join('');
+                section.innerHTML = '<h2 class="category-title">' + group + ' <span style="font-size:12px;color:var(--text-muted)">(' + chs.length + ')</span></h2>' +
+                    '<div class="relative-container">' +
+                        '<button class="scroll-btn scroll-left" onclick="scrollRow(this,-1)">&#10094;</button>' +
+                        '<div class="channel-row">' + tilesHTML + '</div>' +
+                        '<button class="scroll-btn scroll-right" onclick="scrollRow(this,1)">&#10095;</button>' +
+                    '</div>';
+                contentArea.appendChild(section);
+            });
+        }
+
+        function scrollRow(btn, dir) {
+            var row = btn.parentElement.querySelector('.channel-row');
+            row.scrollBy({ left: dir * row.clientWidth * 0.8, behavior: 'smooth' });
+        }
+
+        var modal = document.getElementById('playerModal');
+        var video = document.getElementById('videoPlayer');
+        var hls;
+        function openPlayer(url, name) {
+            document.getElementById('modalChannelName').innerText = name;
+            modal.style.display = 'flex';
+            if (Hls.isSupported()) {
+                if (hls) hls.destroy();
+                hls = new Hls();
+                hls.loadSource(url);
+                hls.attachMedia(video);
+                hls.on(Hls.Events.MANIFEST_PARSED, function(){ video.play(); });
+            } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+                video.src = url; video.play();
+            }
+        }
+        function closePlayer() {
+            modal.style.display = 'none';
+            if (hls) hls.destroy();
+            video.pause(); video.src = '';
+        }
+        document.addEventListener('click', function(e){ if (e.target === modal) closePlayer(); });
+</script>
+</body>
+</html>
