@@ -1,23 +1,418 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-	<meta charset="utf-8">
-	<title>SAPUI5 Walkthrough</title>
-	<script
-		id="sap-ui-bootstrap"
-		src="https://openui5.hana.ondemand.com/resources/sap-ui-core.js"
-		data-sap-ui-theme="sap_belize"
-		data-sap-ui-libs="sap.m"
-		data-sap-ui-compatVersion="edge"
-		data-sap-ui-async="true"
-		data-sap-ui-onInit="module:sap/ui/demo/walkthrough/index"
-		data-sap-ui-resourceroots='{
-			"sap.ui.demo.walkthrough": "./"
-		}'>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TV-Box</title>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.13/dist/hls.min.js"></script>
+<style>
+:root{
+  /* ===== 方案一 · 暖白 + 深灰磁贴 ===== */
+  --bg:#f5f5f7;            /* 页面背景：暖浅灰白 */
+  --header-bg:#1f1f1f;     /* 顶部导航：IMDb 深黑条 */
+  --card:#303033;          /* 磁贴：深灰（替代纯黑） */
+  --card-hover:#3c3c40;    /* 磁贴悬停提亮一档 */
+  --surface:#ffffff;       /* 输入面 */
+  --surface-warm:#fcfcfd;  /* 侧滑面板：暖白 */
+  --surface-sunken:#f4f4f6;
+  --surface-sunken2:#eaeaee;
+  --text:#1a1a1a;          /* 浅底主文字 */
+  --text-soft:#3a3a3c;
+  --text-soft2:#48484a;
+  --text-on-dark:#ece7dd;  /* 磁贴内文字：暖白 */
+  --text-on-dark-soft:#a9a49b;
+  --muted:#6b6b6b;
+  --line:#e4e4e7;
+  --accent:#f5c518;        /* IMDb 金：小面积强调 */
+  --accent-hover:#e6b800;
+  --accent-soft:#fffbeb;
+  --online:#22c55e; --reachable:#eab308; --timeout:#f97316; --offline:#ef4444;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:"Amazon Ember","Helvetica Neue",Helvetica,Arial,sans-serif;}
 
-	</script>
+/* ===== HEADER ===== */
+header{position:sticky;top:0;z-index:100;background:var(--header-bg);padding:10px 20px;}
+.header-inner{max-width:1440px;margin:0 auto;display:flex;align-items:center;gap:14px;}
+.hamburger-btn{background:none;border:none;color:var(--accent);cursor:pointer;width:38px;height:38px;border-radius:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;transition:.2s;flex:none;}
+.hamburger-btn:hover{background:rgba(255,255,255,.1);}
+.hamburger-btn span{display:block;width:20px;height:2px;background:var(--accent);border-radius:1px;transition:.3s;}
+.hamburger-btn.active span:nth-child(1){transform:rotate(45deg) translate(5px,5px);}
+.hamburger-btn.active span:nth-child(2){opacity:0;}
+.hamburger-btn.active span:nth-child(3){transform:rotate(-45deg) translate(5px,-5px);}
+/* TV-Box Logo */
+.tvbox-logo{display:flex;align-items:center;gap:7px;cursor:pointer;flex:none;padding:0 4px;user-select:none;}
+.tvbox-logo svg{width:30px;height:30px;}
+.tvbox-logo .logo-text{font-size:18px;font-weight:800;letter-spacing:-0.5px;color:var(--accent);font-family:"Amazon Ember","Helvetica Neue",Helvetica,Arial,sans-serif;line-height:1;}
+
+
+/* Search bar */
+.search-container{flex:1;max-width:760px;display:flex;align-items:center;background:var(--surface);border-radius:4px;height:40px;box-shadow:0 1px 4px rgba(0,0,0,.22);}
+.search-dropdown{position:relative;height:100%;flex:none;}
+.search-dropdown-btn{background:var(--surface-sunken);border:none;border-right:1px solid var(--line);height:100%;padding:0 14px;font-size:13px;font-weight:600;color:var(--text-soft);cursor:pointer;display:flex;align-items:center;gap:8px;white-space:nowrap;transition:.15s;border-radius:4px 0 0 4px;}
+.search-dropdown-btn:hover{background:var(--surface-sunken2);}
+.search-dropdown-btn .caret-down{width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid var(--muted);}
+.search-dropdown-menu{display:none;position:absolute;top:100%;left:0;background:var(--surface);border:1px solid var(--line);border-radius:0 0 8px 8px;box-shadow:0 8px 24px rgba(0,0,0,.15);min-width:200px;z-index:400;padding:6px 0;max-height:380px;overflow-y:auto;}
+.search-dropdown.open .search-dropdown-menu{display:block;}
+.search-dropdown-menu button{display:block;width:100%;text-align:left;background:none;border:none;padding:10px 18px;font-size:13px;color:var(--text-soft);cursor:pointer;transition:.12s;}
+.search-dropdown-menu button:hover{background:var(--surface-sunken);color:var(--text);}
+.search-dropdown-menu button.active-item{color:var(--text);font-weight:700;background:var(--accent-soft);}
+.search-input{flex:1;border:none;outline:none;padding:0 14px;font-size:15px;height:100%;color:var(--text);background:transparent;}
+.search-input::placeholder{color:#8a8a8e;}
+.search-icon-btn{background:none;border:none;padding:0 14px;cursor:pointer;color:var(--muted);display:flex;align-items:center;transition:.15s;height:100%;border-radius:0 4px 4px 0;}
+.search-icon-btn:hover{color:var(--accent-hover);}
+.search-icon-btn svg{width:20px;height:20px;}
+
+/* ===== SIDE PANEL ===== */
+.side-overlay{display:none;position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.5);}
+.side-overlay.open{display:block;animation:fadeIn .2s ease;}
+@keyframes fadeIn{from{opacity:0;}to{opacity:1;}}
+.side-panel{position:fixed;top:0;left:0;bottom:0;width:min(400px,88vw);background:var(--surface-warm);z-index:300;transform:translateX(-100%);transition:transform .3s cubic-bezier(.4,0,.2,1);overflow-y:auto;box-shadow:4px 0 24px rgba(0,0,0,.12);}
+.side-panel.open{transform:translateX(0);}
+.side-panel-header{display:flex;align-items:center;justify-content:space-between;padding:18px 22px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--surface-warm);z-index:10;}
+.side-panel-header h3{font-size:17px;font-weight:700;color:var(--text);}
+.side-panel-close{background:none;border:none;font-size:26px;cursor:pointer;color:var(--muted);width:36px;height:36px;display:flex;align-items:center;justify-content:center;border-radius:50%;transition:.15s;}
+.side-panel-close:hover{background:var(--surface-sunken);color:var(--text);}
+.side-panel-body{padding:14px 20px 50px;}
+.region-group{margin-bottom:12px;}
+.region-head{font-size:14px;font-weight:700;color:var(--text);padding:12px 14px;background:var(--surface-sunken);border-radius:8px;cursor:pointer;display:flex;align-items:center;border:none;width:100%;text-align:left;transition:.15s;gap:8px;}
+.region-head:hover{background:var(--surface-sunken2);}
+.region-head .region-name{flex:1;}
+.region-head .count{font-size:12px;color:var(--muted);font-weight:400;background:var(--line);padding:2px 8px;border-radius:10px;}
+.region-head .expand-icon{font-size:12px;transition:.25s;color:var(--muted);}
+.region-group.expanded .region-head{background:var(--accent);color:var(--text);}
+.region-group.expanded .region-head .count{background:rgba(0,0,0,.12);color:var(--text);}
+.region-group.expanded .region-head .expand-icon{transform:rotate(180deg);}
+.region-countries{display:none;padding:8px 0 4px 6px;}
+.region-group.expanded .region-countries{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:2px;}
+.region-country-btn{display:flex;align-items:center;gap:6px;width:100%;text-align:left;background:none;border:none;padding:8px 12px;font-size:13px;color:var(--text-soft2);cursor:pointer;border-radius:6px;transition:.12s;}
+.region-country-btn:hover{background:var(--surface-sunken);color:var(--text);}
+.region-country-btn .cc{font-weight:700;color:var(--muted);font-size:11px;background:var(--line);padding:2px 5px;border-radius:3px;flex:none;}
+.region-country-btn:hover .cc{background:var(--accent);color:var(--text);}
+
+/* ===== CONTENT ===== */
+.page-wrapper{max-width:1440px;margin:0 auto;padding:0 24px;}
+.filter-hint{padding:18px 0 6px;font-size:13px;color:var(--muted);font-weight:500;}
+#content-area{padding:14px 0 50px;}
+.channel-grid{display:grid;grid-template-columns:repeat(auto-fill, minmax(150px, 1fr));gap:16px;}
+
+/* ===== CHANNEL TILES (charcoal) ===== */
+.channel-tile{background:var(--card);border-radius:12px;padding:18px 14px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:12px;transition:transform .2s,box-shadow .2s;position:relative;border:none;box-shadow:0 3px 12px rgba(0,0,0,.10);}
+.channel-tile:hover{transform:translateY(-5px) scale(1.03);background:var(--card-hover);box-shadow:0 12px 34px rgba(0,0,0,.22);}
+.channel-logo{width:64px;height:64px;object-fit:contain;border-radius:8px;background:rgba(255,255,255,.10);}
+.channel-name{font-size:12.5px;text-align:center;color:var(--text-on-dark);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;width:100%;font-weight:500;}
+.signal-icon{position:absolute;top:8px;right:8px;display:flex;align-items:flex-end;gap:2px;height:14px;z-index:5;cursor:help;}
+.sig-bar{width:3px;background-color:#3a3a3c;border-radius:1px;transition:background-color .3s;}
+.sig-bar.b1{height:4px;}
+.sig-bar.b2{height:8px;}
+.sig-bar.b3{height:12px;}
+.signal-icon.checking .sig-bar{animation:blink 1s infinite alternate;}
+@keyframes blink{from{opacity:.3;}to{opacity:1;}}
+.signal-icon.online .sig-bar{background-color:var(--online);}
+.signal-icon.reachable .sig-bar{background-color:var(--reachable);}
+.signal-icon.timeout .sig-bar.b1,.signal-icon.timeout .sig-bar.b2{background-color:var(--timeout);}
+.signal-icon.offline .sig-bar.b1{background-color:var(--offline);}
+.loading-text{text-align:center;padding:100px 20px;color:var(--muted);font-size:15px;}
+.error-box{text-align:center;padding:60px 20px;color:var(--offline);}
+.error-box button{margin-top:14px;background:var(--accent);color:var(--text);border:none;padding:10px 26px;border-radius:4px;cursor:pointer;font-size:14px;font-weight:600;}
+.error-box button:hover{background:var(--accent-hover);}
+
+/* ===== PLAYER ===== */
+.player-modal{display:none;position:fixed;inset:0;z-index:500;background:rgba(0,0,0,.94);align-items:center;justify-content:center;}
+.player-modal.open{display:flex;}
+.player-wrap{width:92%;max-width:980px;background:#000;border-radius:10px;overflow:hidden;position:relative;}
+.player-wrap video{width:100%;display:block;}
+.player-close{position:absolute;top:12px;right:12px;background:rgba(0,0,0,.7);color:var(--text-on-dark);border:none;width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:20px;z-index:10;}
+.player-title{position:absolute;bottom:0;left:0;right:0;background:linear-gradient(transparent,rgba(0,0,0,.85));color:var(--text-on-dark);padding:14px 18px;font-size:15px;}
+
+@media(max-width:768px){
+  .page-wrapper{padding:0 16px;}
+  .channel-grid{grid-template-columns:repeat(auto-fill, minmax(120px, 1fr));gap:12px;}
+}
+@media(max-width:480px){
+  header{padding:10px 12px;}
+  .page-wrapper{padding:0 12px;}
+  .channel-grid{grid-template-columns:repeat(auto-fill, minmax(100px, 1fr));gap:10px;}
+  .channel-tile{padding:14px 10px;}
+  .channel-logo{width:50px;height:50px;}
+  .channel-name{font-size:11px;}
+  .search-container{max-width:none;}
+  .region-countries{grid-template-columns:1fr !important;}
+}
+</style>
 </head>
 <body>
-	<div>Hello World</div>
+
+<header>
+ <div class="header-inner">
+  <button class="hamburger-btn" id="hamburger-btn" title="Browse Regions">
+    <span></span><span></span><span></span>
+  </button>
+  <div class="tvbox-logo" onclick="applyFilter('all',null)" title="TV-Box Home">
+    <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <rect x="3" y="7" width="34" height="25" rx="3" stroke="#f5c518" stroke-width="2.5" fill="rgba(245,197,24,0.08)"/>
+      <rect x="7" y="11" width="26" height="17" rx="2" fill="none" stroke="rgba(245,197,24,0.35)" stroke-width="1.2"/>
+      <line x1="15" y1="34" x2="25" y2="34" stroke="#f5c518" stroke-width="2.2" stroke-linecap="round"/>
+      <line x1="20" y1="32" x2="20" y2="34" stroke="#f5c518" stroke-width="2.2"/>
+      <polygon points="17,15 17,23 24,19" fill="#f5c518" opacity="0.92"/>
+    </svg>
+    <span class="logo-text">TV-Box</span>
+  </div>
+  <div class="search-container">
+    <div class="search-dropdown" id="search-dropdown">
+      <button class="search-dropdown-btn" id="search-dropdown-btn">All<span class="caret-down"></span></button>
+      <div class="search-dropdown-menu" id="search-dropdown-menu"></div>
+    </div>
+    <input type="text" class="search-input" id="search-box" placeholder="Search TV-Box">
+    <button class="search-icon-btn" id="search-icon-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+    </button>
+  </div>
+ </div>
+</header>
+
+<div class="side-overlay" id="side-overlay"></div>
+<div class="side-panel" id="side-panel">
+  <div class="side-panel-header">
+    <h3>Browse by Region</h3>
+    <button class="side-panel-close" id="side-panel-close">&times;</button>
+  </div>
+  <div class="side-panel-body" id="side-panel-body"></div>
+</div>
+
+<div class="page-wrapper">
+<div class="filter-hint" id="filter-hint">Loading...</div>
+<div id="content-area"><div class="loading-text">Loading channel list...</div></div>
+</div>
+
+<div class="player-modal" id="player-modal">
+<div class="player-wrap">
+<button class="player-close" onclick="closePlayer()">&times;</button>
+<video id="player-video" controls autoplay muted playsinline></video>
+<div class="player-title" id="player-title"></div>
+</div>
+</div>
+
+<script>
+const M3U_URL='https://hhanwen.github.io/playlist.m3u';
+const CORS_PROXIES=['https://api.allorigins.win/raw?url=','https://corsproxy.io/?','https://api.codetabs.com/v1/proxy?quest='];
+const CONTINENTS={
+'Africa':['AO','BF','BI','BJ','BW','CD','CF','CG','CI','CM','CV','DJ','DZ','EG','EH','ER','ET','GA','GH','GM','GN','GQ','GW','KE','KM','LR','LS','LY','MA','MG','ML','MR','MU','MW','MZ','NA','NE','NG','RE','RW','SC','SD','SL','SN','SO','SS','ST','SZ','TD','TG','TN','TZ','UG','YT','ZA','ZM','ZW'],
+'Americas':['AG','AI','AR','AS','AW','BB','BM','BO','BR','BS','BZ','CA','CL','CO','CR','CU','DM','DO','EC','FK','GD','GF','GP','GT','GY','HN','HT','JM','KN','KY','LC','MF','MQ','MS','MX','NI','PA','PE','PM','PR','PY','SR','SV','TC','TT','UY','VC','VE','VG','VI','US'],
+'Asia':['AE','AF','AM','AZ','BD','BH','BN','BT','CN','CY','GE','HK','ID','IL','IN','IQ','IR','JO','JP','KG','KH','KP','KR','KW','KZ','LA','LB','LK','MM','MN','MO','MV','MY','NP','OM','PH','PK','PS','QA','SA','SG','SY','TH','TJ','TM','TR','TW','UZ','VN','YE'],
+'Europe':['AD','AL','AT','BA','BE','BG','BY','CH','CY','CZ','DE','DK','EE','ES','FI','FR','GB','GR','HR','HU','IE','IS','IT','LT','LU','LV','MC','MD','ME','MK','MT','NL','NO','PL','PT','RO','RS','RU','SE','SI','SK','SM','UA','XK'],
+'Oceania':['AS','AU','CK','FJ','FM','GU','KI','MH','MP','NC','NR','NU','NZ','PF','PG','PW','SB','TK','TO','TV','VU','WF','WS']};
+const COUNTRY_NAMES={'AD':'Andorra','AE':'United Arab Emirates','AF':'Afghanistan','AG':'Antigua and Barbuda','AI':'Anguilla','AL':'Albania','AM':'Armenia','AO':'Angola','AR':'Argentina','AS':'American Samoa','AT':'Austria','AU':'Australia','AW':'Aruba','AZ':'Azerbaijan','BA':'Bosnia and Herzegovina','BB':'Barbados','BD':'Bangladesh','BE':'Belgium','BF':'Burkina Faso','BG':'Bulgaria','BH':'Bahrain','BI':'Burundi','BJ':'Benin','BM':'Bermuda','BN':'Brunei','BO':'Bolivia','BR':'Brazil','BS':'Bahamas','BT':'Bhutan','BW':'Botswana','BY':'Belarus','BZ':'Belize','CA':'Canada','CD':'DR Congo','CF':'Central African Republic','CG':'Congo','CH':'Switzerland','CI':"Cote d'Ivoire",'CK':'Cook Islands','CL':'Chile','CM':'Cameroon','CN':'China','CO':'Colombia','CR':'Costa Rica','CU':'Cuba','CV':'Cabo Verde','CY':'Cyprus','CZ':'Czechia','DE':'Germany','DJ':'Djibouti','DK':'Denmark','DM':'Dominica','DO':'Dominican Republic','DZ':'Algeria','EC':'Ecuador','EE':'Estonia','EG':'Egypt','EH':'Western Sahara','ER':'Eritrea','ES':'Spain','ET':'Ethiopia','FI':'Finland','FJ':'Fiji','FK':'Falkland Islands','FM':'Micronesia','FR':'France','GA':'Gabon','GB':'United Kingdom','GD':'Grenada','GE':'Georgia','GF':'French Guiana','GH':'Ghana','GM':'Gambia','GN':'Guinea','GP':'Guadeloupe','GQ':'Equatorial Guinea','GR':'Greece','GT':'Guatemala','GU':'Guam','GW':'Guinea-Bissau','GY':'Guyana','HK':'Hong Kong','HN':'Honduras','HR':'Croatia','HT':'Haiti','HU':'Hungary','ID':'Indonesia','IE':'Ireland','IL':'Israel','IN':'India','IQ':'Iraq','IR':'Iran','IS':'Iceland','IT':'Italy','JM':'Jamaica','JO':'Jordan','JP':'Japan','KE':'Kenya','KG':'Kyrgyzstan','KH':'Cambodia','KI':'Kiribati','KM':'Comoros','KN':'Saint Kitts and Nevis','KP':'North Korea','KR':'South Korea','KW':'Kuwait','KY':'Cayman Islands','KZ':'Kazakhstan','LA':'Laos','LB':'Lebanon','LC':'Saint Lucia','LK':'Sri Lanka','LR':'Liberia','LS':'Lesotho','LT':'Lithuania','LU':'Luxembourg','LV':'Latvia','LY':'Libya','MA':'Morocco','MC':'Monaco','MD':'Moldova','ME':'Montenegro','MF':'Saint Martin','MG':'Madagascar','MH':'Marshall Islands','MK':'North Macedonia','ML':'Mali','MM':'Myanmar','MN':'Mongolia','MO':'Macau','MP':'Northern Mariana Islands','MQ':'Martinique','MR':'Mauritania','MS':'Montserrat','MT':'Malta','MU':'Mauritius','MV':'Maldives','MW':'Malawi','MX':'Mexico','MY':'Malaysia','MZ':'Mozambique','NA':'Namibia','NC':'New Caledonia','NE':'Niger','NG':'Nigeria','NI':'Nicaragua','NL':'Netherlands','NO':'Norway','NP':'Nepal','NR':'Nauru','NU':'Niue','NZ':'New Zealand','OM':'Oman','PA':'Panama','PE':'Peru','PF':'French Polynesia','PG':'Papua New Guinea','PH':'Philippines','PK':'Pakistan','PL':'Poland','PM':'Saint Pierre','PR':'Puerto Rico','PW':'Palau','PY':'Paraguay','QA':'Qatar','RE':'Reunion','RO':'Romania','RS':'Serbia','RU':'Russia','RW':'Rwanda','SA':'Saudi Arabia','SB':'Solomon Islands','SC':'Seychelles','SD':'Sudan','SE':'Sweden','SG':'Singapore','SI':'Slovenia','SK':'Slovakia','SL':'Sierra Leone','SM':'San Marino','SN':'Senegal','SO':'Somalia','SR':'Suriname','SS':'South Sudan','ST':'Sao Tome','SV':'El Salvador','SX':'Sint Maarten','SY':'Syria','SZ':'Eswatini','TC':'Turks and Caicos','TD':'Chad','TG':'Togo','TH':'Thailand','TJ':'Tajikistan','TK':'Tokelau','TL':'Timor-Leste','TM':'Turkmenistan','TN':'Tunisia','TO':'Tonga','TR':'Turkey','TT':'Trinidad and Tobago','TV':'Tuvalu','TW':'Taiwan','TZ':'Tanzania','UA':'Ukraine','UG':'Uganda','US':'United States','UY':'Uruguay','UZ':'Uzbekistan','VA':'Vatican','VC':'Saint Vincent','VE':'Venezuela','VG':'British Virgin Islands','VI':'U.S. Virgin Islands','VN':'Vietnam','VU':'Vanuatu','WF':'Wallis','WS':'Samoa','XK':'Kosovo','YE':'Yemen','YT':'Mayotte','ZA':'South Africa','ZM':'Zambia','ZW':'Zimbabwe'};
+
+let CATEGORIES=['All'];
+let allChannels=[];
+let currentFilter={type:'all',value:null};
+let currentCategory='All';
+const signalCache=new Map();
+const corsFailedDomains=new Set();
+let signalObserver=null;
+let _idSeq=0;
+
+function extractCountryCode(ch){
+  if(ch.tvgId){const afterDot=ch.tvgId.split('.').pop();
+    if(afterDot){const code=afterDot.split('@')[0].toUpperCase();if(/^[A-Z]{2}$/.test(code))return code;}}
+  const text=(ch.name+' '+ch.categories.join(' ')+' '+ch.tvgId).toUpperCase();
+  for(const code of Object.values(CONTINENTS).flat()){
+    if(new RegExp('(^|[^A-Z])'+code+'($|[^A-Z])').test(text))return code;}
+  return null;
+}
+function parseM3U(text){
+  const lines=text.split('\n');const out=[];let cur=null;
+  for(let line of lines){line=line.trim();
+    if(line.startsWith('#EXTINF:')){
+      const n=line.match(/,(.+)$/);const name=n?n[1].trim():'Unknown';
+      const id=line.match(/tvg-id="([^"]*)"/);const tvgId=id?id[1]:'';
+      const lg=line.match(/tvg-logo="([^"]*)"/);const logo=lg?lg[1]:'';
+      const g=line.match(/group-title="([^"]*)"/);const gs=g?g[1]:'General';
+      const categories=gs.split(';').map(s=>s.trim()).filter(Boolean);
+      cur={id:'c'+(++_idSeq),name,tvgId,logo,categories:categories.length?categories:['General'],url:''};
+    }else if(line&&!line.startsWith('#')&&cur){cur.url=line;cur.country=extractCountryCode(cur);out.push(cur);cur=null;}
+  }
+  return out;
+}
+async function fetchWithTimeout(url,opt,ms){const c=new AbortController();const t=setTimeout(()=>c.abort(),ms);
+  try{return await fetch(url,Object.assign({signal:c.signal},opt||{}));}finally{clearTimeout(t);}}
+async function fetchWithProxy(url){
+  try{const r=await fetchWithTimeout(url,null,25000);if(r.ok)return await r.text();}catch(e){}
+  for(const p of CORS_PROXIES){try{const r=await fetchWithTimeout(p+encodeURIComponent(url),null,25000);if(r.ok)return await r.text();}catch(e){continue;}}
+  throw new Error('All loading methods failed');
+}
+async function loadChannels(){
+  const hint=document.getElementById('filter-hint');hint.textContent='Loading...';
+  try{const text=await fetchWithProxy(M3U_URL);allChannels=parseM3U(text);
+    hint.textContent=allChannels.length+' channels available';buildCategoryList();renderSearchDropdown();initDefaultView();
+  }catch(e){document.getElementById('content-area').innerHTML='<div class="error-box">Load failed: '+e.message+'<br><button onclick="loadChannels()">Retry</button></div>';hint.textContent='Failed to load';}
+}
+function detectBrowserCountry(){const langs=navigator.languages||[navigator.language];
+  for(const l of langs){const p=(l||'').split('-');if(p.length>1){const c=p[1].toUpperCase();if(/^[A-Z]{2}$/.test(c))return c;}}
+  return null;}
+function initDefaultView(){const bc=detectBrowserCountry();
+  if(bc&&allChannels.some(c=>c.country===bc))applyFilter('country',bc);
+  else if(allChannels.some(c=>c.country==='US'))applyFilter('country','US');
+  else applyFilter('all',null);}
+function applyFilter(type,value){currentFilter={type,value};let f;
+  if(type==='all')f=allChannels;
+  else if(type==='country'){f=allChannels.filter(c=>c.country===value);if(!f.length)f=allChannels;}
+  else if(type==='region'){const set=new Set(CONTINENTS[value]||[]);f=allChannels.filter(c=>set.has(c.country));if(!f.length)f=allChannels;}
+  else if(type==='category'){f=allChannels.filter(c=>c.categories.some(x=>x.toLowerCase()===value.toLowerCase()));if(!f.length)f=allChannels;}
+  else if(type==='search'){const q=value.toLowerCase();f=allChannels.filter(c=>c.name.toLowerCase().includes(q)||c.categories.some(x=>x.toLowerCase().includes(q)));}
+  renderChannels(f);updateHint(f.length);}
+function updateHint(count){const h=document.getElementById('filter-hint');
+  if(currentFilter.type==='all')h.textContent='All channels \u00b7 '+count;
+  else if(currentFilter.type==='country')h.textContent=(COUNTRY_NAMES[currentFilter.value]||currentFilter.value)+' \u00b7 '+count+' channels';
+  else if(currentFilter.type==='region')h.textContent=currentFilter.value+' \u00b7 '+count+' channels';
+  else if(currentFilter.type==='category')h.textContent=currentFilter.value+' \u00b7 '+count+' channels';
+  else h.textContent='Results \u00b7 '+count+' channels';}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function renderChannels(channels){
+  const area=document.getElementById('content-area');area.innerHTML='';
+  if(!channels.length){area.innerHTML='<div class="loading-text">No matching channels found.</div>';return;}
+  const grid=document.createElement('div');grid.className='channel-grid';
+  grid.innerHTML=channels.map(ch=>{const st=signalCache.get(ch.url)||'checking';
+    return '<div class="channel-tile" data-url="'+encodeURIComponent(ch.url)+'" data-name="'+esc(ch.name)+'" data-url2="'+esc(ch.url)+'">'+
+      '<div class="signal-icon '+st+'"><span class="sig-bar b1"></span><span class="sig-bar b2"></span><span class="sig-bar b3"></span></div>'+
+      '<img src="'+esc(ch.logo)+'" class="channel-logo" loading="lazy" onerror="this.style.visibility=\'hidden\'">'+
+      '<div class="channel-name" title="'+esc(ch.name)+'">'+esc(ch.name)+'</div></div>';}).join('');
+  area.appendChild(grid);
+  grid.querySelectorAll('.channel-tile').forEach(t=>{
+    t.addEventListener('click',()=>openPlayer(t.getAttribute('data-url2'),t.getAttribute('data-name')));});
+  requestAnimationFrame(()=>observeVisibleSignals());
+}
+function observeVisibleSignals(){
+  if(signalObserver)signalObserver.disconnect();
+  signalObserver=new IntersectionObserver(entries=>{entries.forEach(en=>{
+    if(en.isIntersecting){const tile=en.target;const url=decodeURIComponent(tile.getAttribute('data-url'));
+      if(!signalCache.has(url))checkChannelSignal(tile,url);signalObserver.unobserve(tile);}});
+  },{root:null,rootMargin:'60px',threshold:.1});
+  document.querySelectorAll('.channel-tile').forEach(t=>signalObserver.observe(t));
+}
+function setStatus(tile,url,status){signalCache.set(url,status);
+  if(tile){const ic=tile.querySelector('.signal-icon');if(ic){ic.className='signal-icon '+status;
+    const tips={online:'Online',reachable:'Reachable',timeout:'Timeout',offline:'Offline'};ic.title=tips[status]||status;}}}
+function checkChannelSignal(tile,url){
+  setStatus(tile,url,'checking');
+  let host='';try{host=new URL(url).host;}catch(e){}
+  if(host&&corsFailedDomains.has(host)){setStatus(tile,url,'reachable');return;}
+  let done=false,gate1=false;
+  const video=document.createElement('video');video.muted=true;video.preload='auto';video.style.display='none';document.body.appendChild(video);
+  let hls=null;
+  function cleanup(){if(hls){try{hls.destroy();}catch(e){}}video.removeAttribute('src');video.load();if(video.parentNode)video.parentNode.removeChild(video);}
+  function finish(s){if(done)return;done=true;clearTimeout(timer);cleanup();setStatus(tile,url,s);}
+  const timer=setTimeout(()=>finish(gate1?'reachable':'timeout'),12000);
+  try{
+    if(window.Hls&&Hls.isSupported()){
+      hls=new Hls({timeout:8000,maxBufferLength:10});
+      hls.on(Hls.Events.MANIFEST_PARSED,()=>{gate1=true;});
+      hls.on(Hls.Events.FRAG_LOADED,()=>finish('online'));
+      hls.on(Hls.Events.ERROR,(ev,data)=>{if(!data.fatal)return;
+        if(data.type===Hls.ErrorTypes.NETWORK_ERROR){if(host)corsFailedDomains.add(host);finish('reachable');}else finish('offline');});
+      hls.loadSource(url);hls.attachMedia(video);
+    }else{video.src=url;video.addEventListener('loadedmetadata',()=>finish('online'));video.addEventListener('error',()=>finish('offline'));}
+  }catch(e){finish('offline');}
+}
+let playerHls=null;
+function openPlayer(url,name){
+  const modal=document.getElementById('player-modal');const v=document.getElementById('player-video');
+  document.getElementById('player-title').textContent=name;modal.classList.add('open');
+  if(playerHls){try{playerHls.destroy();}catch(e){}playerHls=null;}
+  if(window.Hls&&Hls.isSupported()){playerHls=new Hls();playerHls.loadSource(url);playerHls.attachMedia(v);playerHls.on(Hls.Events.MANIFEST_PARSED,()=>v.play());}
+  else{v.src=url;v.play();}
+}
+function closePlayer(){const modal=document.getElementById('player-modal');const v=document.getElementById('player-video');
+  modal.classList.remove('open');v.pause();if(playerHls){try{playerHls.destroy();}catch(e){}playerHls=null;}v.removeAttribute('src');v.load();}
+
+/* Side panel */
+function renderSidePanel(){
+  const body=document.getElementById('side-panel-body');
+  let html='';
+  for(const[cont,codes]of Object.entries(CONTINENTS)){
+    const countries=codes.map(c=>'<button class="region-country-btn" onclick="pickCountry(\''+c+'\')"><span class="cc">'+c+'</span>'+(COUNTRY_NAMES[c]||'')+'</button>').join('');
+    html+='<div class="region-group" data-region="'+cont+'">'+
+      '<button class="region-head" onclick="toggleRegion(this)"><span class="region-name">'+cont+'</span><span class="count">'+codes.length+'</span><span class="expand-icon">\u25BC</span></button>'+
+      '<div class="region-countries">'+countries+'</div></div>';
+  }
+  body.innerHTML=html;
+}
+function toggleRegion(btn){
+  const group=btn.parentElement;
+  const wasExpanded=group.classList.contains('expanded');
+  document.querySelectorAll('.region-group').forEach(g=>g.classList.remove('expanded'));
+  if(!wasExpanded)group.classList.add('expanded');
+}
+function pickCountry(code){closeSidePanel();applyFilter('country',code);}
+function openSidePanel(){
+  document.getElementById('side-panel').classList.add('open');
+  document.getElementById('side-overlay').classList.add('open');
+  document.getElementById('hamburger-btn').classList.add('active');
+}
+function closeSidePanel(){
+  document.getElementById('side-panel').classList.remove('open');
+  document.getElementById('side-overlay').classList.remove('open');
+  document.getElementById('hamburger-btn').classList.remove('active');
+}
+
+/* Search category dropdown */
+function buildCategoryList(){
+  const cats=new Set();
+  allChannels.forEach(ch=>{ch.categories.forEach(cat=>{if(cat)cats.add(cat);});});
+  const sorted=Array.from(cats).sort((a,b)=>a.localeCompare(b));
+  CATEGORIES=['All',...sorted];
+}
+function renderSearchDropdown(){
+  const menu=document.getElementById('search-dropdown-menu');
+  menu.innerHTML=CATEGORIES.map(c=>{
+    const safe=c.replace(/'/g,"\\'").replace(/"/g,'&quot;');
+    return '<button class="'+(c===currentCategory?'active-item':'')+'" data-cat="'+safe+'">'+c+'</button>';
+  }).join('');
+  menu.querySelectorAll('button').forEach(btn=>{
+    btn.addEventListener('click',()=>{selectCategory(btn.getAttribute('data-cat'));});
+  });
+}
+function selectCategory(cat){
+  currentCategory=cat;
+  document.getElementById('search-dropdown-btn').innerHTML=cat+'<span class="caret-down"></span>';
+  document.getElementById('search-dropdown').classList.remove('open');
+  renderSearchDropdown();
+  if(cat==='All'){applyFilter(currentFilter.type,currentFilter.value);}
+  else{applyFilter('category',cat);}
+}
+
+/* Event bindings */
+document.getElementById('hamburger-btn').addEventListener('click',()=>{
+  const panel=document.getElementById('side-panel');
+  if(panel.classList.contains('open'))closeSidePanel();else openSidePanel();
+});
+document.getElementById('side-overlay').addEventListener('click',closeSidePanel);
+document.getElementById('side-panel-close').addEventListener('click',closeSidePanel);
+document.getElementById('search-dropdown-btn').addEventListener('click',e=>{
+  e.stopPropagation();
+  document.getElementById('search-dropdown').classList.toggle('open');
+});
+document.addEventListener('click',e=>{
+  if(!e.target.closest('.search-dropdown'))document.getElementById('search-dropdown').classList.remove('open');
+});
+document.getElementById('search-box').addEventListener('input',e=>{
+  const q=e.target.value.trim();
+  if(q){applyFilter('search',q);}
+  else{if(currentCategory!=='All')applyFilter('category',currentCategory);else applyFilter('all',null);}
+});
+document.getElementById('search-icon-btn').addEventListener('click',()=>{
+  const q=document.getElementById('search-box').value.trim();
+  if(q)applyFilter('search',q);
+});
+document.getElementById('player-modal').addEventListener('click',e=>{if(e.target.id==='player-modal')closePlayer();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeSidePanel();closePlayer();}});
+
+document.addEventListener('DOMContentLoaded',()=>{
+  renderSidePanel();
+  renderSearchDropdown();
+  loadChannels();
+});
+</script>
 </body>
 </html>
